@@ -36,7 +36,11 @@ impl AgentServer for CustomAgentServer {
     }
 
     fn logo(&self) -> IconName {
-        IconName::Terminal
+        if self.agent_id.as_ref() == project::agent_server_store::SIMASIS_AGENT_ID {
+            IconName::ZedAgent
+        } else {
+            IconName::Terminal
+        }
     }
 
     fn default_mode(&self, cx: &App) -> Option<acp_v2::SessionConfigValueId> {
