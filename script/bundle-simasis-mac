@@ -19,13 +19,13 @@ export ZED_RELEASE_CHANNEL=stable CARGO_PROFILE_RELEASE_FAST_DEBUG=false CARGO_I
 export CXXFLAGS="-stdlib=libc++" MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
 # runtime_shaders: no separate Metal toolchain needed. no-bundled-uninstall: the bundled script
 # removes Zed itself, not this app.
-cargo build --profile "$profile" -p zed --features gpui_platform/runtime_shaders
+cargo build --profile "$profile" -p zed --bin simasis-ide --features gpui_platform/runtime_shaders
 cargo build --profile "$profile" -p cli --features no-bundled-uninstall
 
 # Only ever replaces a Simasis IDE this script made.
 if [[ -d "$app" ]]; then rm -r "$app"; fi
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "target/$profile/zed" "target/$profile/cli" "$app/Contents/MacOS/"
+cp "target/$profile/simasis-ide" "target/$profile/cli" "$app/Contents/MacOS/"
 if [[ -n "${SIMASIS_ACP:-}" ]]; then
     cp "$SIMASIS_ACP" "$app/Contents/MacOS/simasis-acp"
 else
@@ -53,7 +53,7 @@ cp SIMASIS.md "$app/Contents/Resources/SOURCE.md"
 <key>CFBundleName</key><string>Simasis IDE</string>
 <key>CFBundleDisplayName</key><string>Simasis IDE</string>
 <key>CFBundleIdentifier</key><string>com.theaiinc.simasis.ide</string>
-<key>CFBundleExecutable</key><string>zed</string>
+<key>CFBundleExecutable</key><string>simasis-ide</string>
 <key>CFBundleIconFile</key><string>Simasis IDE</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
