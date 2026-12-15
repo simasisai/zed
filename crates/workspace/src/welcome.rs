@@ -333,7 +333,7 @@ impl WelcomePage {
         let focus = self.focus_handle.clone();
         let color = cx.theme().colors();
 
-        let description = "Run multiple threads at once, mix and match any ACP-compatible agent, and keep work conflict-free with worktrees.";
+        let description = "Ask about the open project, or for a change. Every edit is shown as a diff first, and nothing is written until you accept it.";
 
         v_flex()
             .w_full()
@@ -354,7 +354,7 @@ impl WelcomePage {
                             .color(Color::Muted)
                             .size(IconSize::Small),
                     )
-                    .child(Label::new("Collaborate with Agents")),
+                    .child(Label::new("Work with Simasis")),
             )
             .child(
                 Label::new(description)
@@ -363,7 +363,7 @@ impl WelcomePage {
                     .mb_2(),
             )
             .child(
-                Button::new("open-agent", "Open Agent Panel")
+                Button::new("open-agent", "Open Simasis")
                     .full_width()
                     .tab_index(tab_index as isize)
                     .style(ButtonStyle::Outlined)
@@ -451,9 +451,9 @@ impl Render for WelcomePage {
         };
 
         let welcome_label = if self.fallback_to_recent_projects {
-            "Welcome back to Zed"
+            "Welcome back to Simasis IDE"
         } else {
-            "Welcome to Zed"
+            "Welcome to Simasis IDE"
         };
 
         h_flex()
@@ -483,7 +483,7 @@ impl Render for WelcomePage {
                             .child(Vector::square(VectorName::ZedLogo, rems_from_px(45_f32)))
                             .child(
                                 v_flex().child(Headline::new(welcome_label)).child(
-                                    Label::new("The editor for what's next")
+                                    Label::new("The code editor with Simasis built in")
                                         .size(LabelSize::Small)
                                         .color(Color::Muted)
                                         .italic(),

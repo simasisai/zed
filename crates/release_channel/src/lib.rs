@@ -198,17 +198,19 @@ impl ReleaseChannel {
     }
 
     /// Returns whether we want to poll for updates for this [`ReleaseChannel`]
+    ///
+    /// Never in Simasis IDE: zed.dev would replace it with Zed itself.
     pub fn poll_for_updates(&self) -> bool {
-        !matches!(self, ReleaseChannel::Dev)
+        false
     }
 
     /// Returns the display name for this [`ReleaseChannel`].
     pub fn display_name(&self) -> &'static str {
         match self {
-            ReleaseChannel::Dev => "Zed Dev",
-            ReleaseChannel::Nightly => "Zed Nightly",
-            ReleaseChannel::Preview => "Zed Preview",
-            ReleaseChannel::Stable => "Zed",
+            ReleaseChannel::Dev => "Simasis IDE Dev",
+            ReleaseChannel::Nightly => "Simasis IDE Nightly",
+            ReleaseChannel::Preview => "Simasis IDE Preview",
+            ReleaseChannel::Stable => "Simasis IDE",
         }
     }
 
@@ -227,19 +229,19 @@ impl ReleaseChannel {
         if cfg!(target_os = "windows") {
             // Must match the AppUserModelID on the Windows installer's shortcuts.
             match self {
-                ReleaseChannel::Dev => "ZedIndustries.Zed.Dev",
-                ReleaseChannel::Nightly => "ZedIndustries.Zed.Nightly",
-                ReleaseChannel::Preview => "ZedIndustries.Zed.Preview",
-                ReleaseChannel::Stable => "ZedIndustries.Zed",
+                ReleaseChannel::Dev => "TheAIInc.SimasisIDE.Dev",
+                ReleaseChannel::Nightly => "TheAIInc.SimasisIDE.Nightly",
+                ReleaseChannel::Preview => "TheAIInc.SimasisIDE.Preview",
+                ReleaseChannel::Stable => "TheAIInc.SimasisIDE",
             }
         } else {
             // Used as the Wayland application ID and X11 WM_CLASS.
             // Must also match the macOS bundle identifier.
             match self {
-                ReleaseChannel::Dev => "dev.zed.Zed-Dev",
-                ReleaseChannel::Nightly => "dev.zed.Zed-Nightly",
-                ReleaseChannel::Preview => "dev.zed.Zed-Preview",
-                ReleaseChannel::Stable => "dev.zed.Zed",
+                ReleaseChannel::Dev => "com.theaiinc.simasis.ide-Dev",
+                ReleaseChannel::Nightly => "com.theaiinc.simasis.ide-Nightly",
+                ReleaseChannel::Preview => "com.theaiinc.simasis.ide-Preview",
+                ReleaseChannel::Stable => "com.theaiinc.simasis.ide",
             }
         }
     }

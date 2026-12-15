@@ -1870,6 +1870,27 @@ impl std::ops::DerefMut for AllAgentServersSettings {
     }
 }
 
+/// The agent that comes with Simasis IDE. It is a separate program, found beside this one
+/// (or at `SIMASIS_ACP` in development), and can be overridden in `agent_servers` like any other.
+pub const SIMASIS_AGENT_ID: &str = "Simasis";
+
+fn simasis_agent() -> Option<CustomAgentServerSettings> {
+    let path = std::env::var_os("SIMASIS_ACP").map(PathBuf::from).or_else(|| {
+        let name = format!("simasis-acp{}", std::env::consts::EXE_SUFFIX);
+        Some(std::env::current_exe().ok()?.parent()?.join(name))
+    })?;
+    Some(CustomAgentServerSettings::Custom {
+        command: AgentServerCommand {
+            path,
+            args: Vec::new(),
+            env: None,
+        },
+        default_mode: None,
+        default_config_options: HashMap::default(),
+        favorite_config_option_values: HashMap::default(),
+    })
+}
+
 impl AllAgentServersSettings {
     pub fn has_registry_agents(&self) -> bool {
         self.values()
@@ -2012,21 +2033,25 @@ impl From<settings::CustomAgentServerSettings> for CustomAgentServerSettings {
 impl settings::Settings for AllAgentServersSettings {
     fn from_settings(content: &settings::SettingsContent) -> Self {
         let agent_settings = content.agent_servers.clone().unwrap();
-        Self(
-            agent_settings
-                .0
-                .into_iter()
-                .map(|(k, v)| {
-                    (
-                        EXTENSION_TO_REGISTRY_IDS
-                            .get(&k.as_str())
-                            .map(|v| v.to_string())
-                            .unwrap_or(k),
-                        v.into(),
-                    )
-                })
-                .collect(),
-        )
+        let mut agents: HashMap<String, CustomAgentServerSettings> = agent_settings
+            .0
+            .into_iter()
+            .map(|(k, v)| {
+                (
+                    EXTENSION_TO_REGISTRY_IDS
+                        .get(&k.as_str())
+                        .map(|v| v.to_string())
+                        .unwrap_or(k),
+                    v.into(),
+                )
+            })
+            .collect();
+        if !agents.contains_key(SIMASIS_AGENT_ID)
+            && let Some(simasis) = simasis_agent()
+        {
+            agents.insert(SIMASIS_AGENT_ID.into(), simasis);
+        }
+        Self(agents)
     }
 }
 

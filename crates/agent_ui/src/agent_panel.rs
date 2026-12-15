@@ -1672,7 +1672,7 @@ impl AgentPanel {
             pending_serialization: None,
             new_user_onboarding: onboarding,
             thread_store,
-            selected_agent: Agent::default(),
+            selected_agent: Agent::simasis(),
             _thread_view_subscription: None,
             _active_thread_focus_subscription: None,
             new_user_onboarding_upsell_dismissed: AtomicBool::new(OnboardingUpsell::dismissed(cx)),
@@ -1765,7 +1765,7 @@ impl AgentPanel {
         if self.should_restore_agent(&agent, cx) {
             agent
         } else {
-            Agent::NativeAgent
+            Agent::simasis()
         }
     }
 
@@ -5999,7 +5999,7 @@ impl AgentPanel {
                 Some(ContextMenu::build(window, cx, |menu, _window, cx| {
                     menu.context(focus_handle.clone())
                         .item(
-                            ContextMenuEntry::new("Zed Agent")
+                            ContextMenuEntry::new("Built-in Agent (your API key)")
                                 .when(
                                     !showing_terminal && is_agent_selected(Agent::NativeAgent),
                                     |this| this.action(Box::new(NewThread)),
@@ -6108,7 +6108,11 @@ impl AgentPanel {
                                 if let Some(icon_path) = icon_path {
                                     entry = entry.custom_icon_svg(icon_path);
                                 } else {
-                                    entry = entry.icon(IconName::Sparkle);
+                                    let agent = Agent::Custom {
+                                        id: item.id.clone(),
+                                    };
+                                    entry =
+                                        entry.icon(agent.icon().unwrap_or(IconName::Sparkle));
                                 }
 
                                 entry = entry

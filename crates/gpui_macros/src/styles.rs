@@ -1239,18 +1239,18 @@ fn corner_suffixes() -> Vec<CornerStyleSuffix> {
         },
         CornerStyleSuffix {
             suffix: "sm",
-            radius_tokens: quote! { rems(0.25) },
-            doc_string_suffix: "4px (0.25rem)",
-        },
-        CornerStyleSuffix {
-            suffix: "md",
             radius_tokens: quote! { rems(0.375) },
             doc_string_suffix: "6px (0.375rem)",
         },
         CornerStyleSuffix {
-            suffix: "lg",
+            suffix: "md",
             radius_tokens: quote! { rems(0.5) },
             doc_string_suffix: "8px (0.5rem)",
+        },
+        CornerStyleSuffix {
+            suffix: "lg",
+            radius_tokens: quote! { rems(0.75) },
+            doc_string_suffix: "12px (0.75rem)",
         },
         CornerStyleSuffix {
             suffix: "xl",
