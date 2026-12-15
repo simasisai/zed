@@ -634,7 +634,9 @@ impl ThreadsArchiveView {
                 let icon = if thread.agent_id.as_ref() == agent::ZED_AGENT_ID.as_ref() {
                     IconName::ZedAgent
                 } else {
-                    IconName::Sparkle
+                    crate::Agent::from(thread.agent_id.clone())
+                        .icon()
+                        .unwrap_or(IconName::Sparkle)
                 };
 
                 let is_restoring = self.restoring.contains(&thread.thread_id);

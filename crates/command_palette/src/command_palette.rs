@@ -862,6 +862,11 @@ impl PickerDelegate for CommandPaletteDelegate {
 }
 
 pub fn humanize_action_name(name: &str) -> String {
+    // Actions keep their `zed::` names, which keymaps and extensions use; people see Simasis.
+    let renamed = name
+        .strip_prefix("zed::")
+        .map(|action| format!("simasis::{action}"));
+    let name = renamed.as_deref().unwrap_or(name);
     let chars = name.chars().collect::<Vec<_>>();
     let capacity = name.len() + chars.iter().filter(|c| c.is_uppercase()).count();
     let mut result = String::with_capacity(capacity);

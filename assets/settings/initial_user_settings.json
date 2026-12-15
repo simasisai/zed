@@ -1,9 +1,9 @@
-// Zed settings
+// Simasis IDE settings
 //
-// For information on how to configure Zed, see the Zed
+// Simasis IDE is built on Zed and uses the same settings. See the Zed
 // documentation: https://zed.dev/docs/configuring-zed
 //
-// To see all of Zed's default settings without changing your
+// To see all the default settings without changing your
 // custom settings, run `zed: open default settings` from the
 // command palette (cmd-shift-p / ctrl-shift-p)
 {
@@ -11,7 +11,7 @@
   "buffer_font_size": 15,
   "theme": {
     "mode": "system",
-    "light": "One Light",
-    "dark": "One Dark",
+    "light": "Simasis Light",
+    "dark": "Simasis Dark",
   },
 }

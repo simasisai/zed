@@ -79,7 +79,7 @@ async fn install_script(cx: &AsyncApp) -> Result<Option<PathBuf>> {
 }
 
 pub fn install_cli_binary(window: &mut Window, cx: &mut Context<Workspace>) {
-    const LINUX_PROMPT_DETAIL: &str = "If you installed Zed from our official release add ~/.local/bin to your PATH.\n\nIf you installed Zed from a different source like your package manager, then you may need to create an alias/symlink manually.\n\nDepending on your package manager, the CLI might be named zeditor, zedit, zed-editor or something else.";
+    const LINUX_PROMPT_DETAIL: &str = "If you installed Simasis IDE from our official release add ~/.local/bin to your PATH.\n\nIf you installed Simasis IDE from a different source like your package manager, then you may need to create an alias/symlink manually.\n\nDepending on your package manager, the CLI might be named zeditor, zedit, zed-editor or something else.";
 
     cx.spawn_in(window, async move |workspace, cx| {
         if cfg!(any(target_os = "linux", target_os = "freebsd")) {
@@ -138,5 +138,10 @@ pub fn install_cli_binary(window: &mut Window, cx: &mut Context<Workspace>) {
         })?;
         Ok(())
     })
-    .detach_and_prompt_err("Cannot install the simasis-ide command", window, cx, |_, _, _| None);
+    .detach_and_prompt_err(
+        "Cannot install the simasis-ide command",
+        window,
+        cx,
+        |_, _, _| None,
+    );
 }

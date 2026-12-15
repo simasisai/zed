@@ -277,7 +277,7 @@ async fn verify_created_by_zed(root: &RootPlan, cx: &mut AsyncApp) -> Result<()>
         .map_err(|_| anyhow!("worktree creation time check was canceled"))?
         .with_context(|| {
             format!(
-                "refusing to delete worktree at {}: failed to verify that Zed created it",
+                "refusing to delete worktree at {}: failed to verify that Simasis IDE created it",
                 root.root_path.display()
             )
         })?;
@@ -296,7 +296,7 @@ async fn verify_created_by_zed(root: &RootPlan, cx: &mut AsyncApp) -> Result<()>
             .await
             .log_err();
             Err(anyhow!(
-                "refusing to delete worktree at {}: it is not the worktree Zed created \
+                "refusing to delete worktree at {}: it is not the worktree Simasis IDE created \
                  (it was likely removed and recreated outside Zed)",
                 root.root_path.display()
             ))

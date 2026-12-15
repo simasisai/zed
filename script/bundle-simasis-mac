@@ -62,6 +62,8 @@ cp SIMASIS.md "$app/Contents/Resources/SOURCE.md"
 <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<!-- Simasis Desktop opens a chat here with simasis-ide://chat?path=…&session=… -->
+<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>com.theaiinc.simasis.ide</string><key>CFBundleURLSchemes</key><array><string>simasis-ide</string></array></dict></array>
 <!-- The browser tab opens http:// pages too, such as a local dev server. -->
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
 PLIST
@@ -74,9 +76,12 @@ plutil -lint "$app/Contents/Info.plist"
 entitlements="$(mktemp)"
 sed '/com.apple.developer.associated-domains/,+1d' crates/zed/resources/zed.entitlements >"$entitlements"
 identity="${CODESIGN_IDENTITY:--}"
+# A release is notarized, which needs the hardened runtime and a timestamp.
+hardened=()
+if [[ "$identity" != "-" ]]; then hardened=(--options runtime --timestamp); fi
 for program in cli simasis-acp; do
-    if [[ -f "$app/Contents/MacOS/$program" ]]; then codesign --force --sign "$identity" "$app/Contents/MacOS/$program"; fi
+    if [[ -f "$app/Contents/MacOS/$program" ]]; then codesign --force ${hardened[@]+"${hardened[@]}"} --sign "$identity" "$app/Contents/MacOS/$program"; fi
 done
-codesign --force --entitlements "$entitlements" --sign "$identity" "$app"
+codesign --force ${hardened[@]+"${hardened[@]}"} --entitlements "$entitlements" --sign "$identity" "$app"
 codesign --verify --deep "$app"
 echo "Built $app"

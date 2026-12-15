@@ -2012,10 +2012,12 @@ impl std::ops::DerefMut for AllAgentServersSettings {
 pub const SIMASIS_AGENT_ID: &str = "Simasis";
 
 fn simasis_agent() -> Option<CustomAgentServerSettings> {
-    let path = std::env::var_os("SIMASIS_ACP").map(PathBuf::from).or_else(|| {
-        let name = format!("simasis-acp{}", std::env::consts::EXE_SUFFIX);
-        Some(std::env::current_exe().ok()?.parent()?.join(name))
-    })?;
+    let path = std::env::var_os("SIMASIS_ACP")
+        .map(PathBuf::from)
+        .or_else(|| {
+            let name = format!("simasis-acp{}", std::env::consts::EXE_SUFFIX);
+            Some(std::env::current_exe().ok()?.parent()?.join(name))
+        })?;
     Some(CustomAgentServerSettings::Custom {
         command: AgentServerCommand {
             path,

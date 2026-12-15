@@ -203,7 +203,9 @@ impl Dismissable for DeltaAnnouncement {
 
 fn announcement_for_version(version: &Version, cx: &App) -> Option<AnnouncementContent> {
     let version_with_delta = Version::new(1, 22, 0);
-    if *version < version_with_delta
+    // Simasis IDE does not advertise Zed's other products.
+    if !cfg!(test)
+        || *version < version_with_delta
         || DisableAiSettings::get_global(cx).disable_ai
         || DeltaAnnouncement::dismissed(cx)
     {

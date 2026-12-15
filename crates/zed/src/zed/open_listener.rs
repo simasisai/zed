@@ -60,6 +60,12 @@ pub enum OpenRequestKind {
     AgentPanel {
         external_source_prompt: Option<ExternalSourcePrompt>,
     },
+    /// `simasis-ide://chat?path=<folder>&session=<id>&title=<title>`, from Simasis Desktop.
+    SimasisChat {
+        folder: PathBuf,
+        session_id: String,
+        title: Option<String>,
+    },
     InstallSkill {
         /// Full `SKILL.md` contents embedded in a `zed://skill` share link.
         content: String,
@@ -97,6 +103,13 @@ impl std::fmt::Debug for OpenRequestKind {
                 .debug_struct("AgentPanel")
                 .field("external_source_prompt", external_source_prompt)
                 .finish(),
+            Self::SimasisChat {
+                folder, session_id, ..
+            } => f
+                .debug_struct("SimasisChat")
+                .field("folder", folder)
+                .field("session_id", session_id)
+                .finish(),
             Self::InstallSkill { content } => f
                 .debug_struct("InstallSkill")
                 .field("content_len", &content.len())
@@ -120,6 +133,36 @@ impl std::fmt::Debug for OpenRequestKind {
             Self::GitCommit { sha } => f.debug_struct("GitCommit").field("sha", sha).finish(),
         }
     }
+}
+
+/// Any program or page can open such a link, so it can only name a folder that exists and a chat
+/// id; Simasis decides whether the chat may be opened there.
+fn parse_simasis_chat_url(query: &str) -> Result<OpenRequestKind> {
+    let (mut folder, mut session_id, mut title) = (None, None, None);
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        match key.as_ref() {
+            "path" => folder = Some(PathBuf::from(value.as_ref())),
+            "session" => session_id = Some(value.into_owned()),
+            "title" => title = Some(value.chars().take(80).collect()),
+            _ => {}
+        }
+    }
+    let folder = folder
+        .filter(|folder| folder.is_absolute() && folder.is_dir())
+        .context("the chat's project folder is not on this computer")?;
+    let session_id = session_id
+        .filter(|id| {
+            (1..=128).contains(&id.len())
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"-_".contains(&byte))
+        })
+        .context("not a Simasis chat")?;
+    Ok(OpenRequestKind::SimasisChat {
+        folder,
+        session_id,
+        title,
+    })
 }
 
 impl OpenRequest {
@@ -161,6 +204,8 @@ impl OpenRequest {
                 this.kind = Some(OpenRequestKind::DockMenuAction {
                     index: action_index.parse()?,
                 });
+            } else if let Some(query) = url.strip_prefix("simasis-ide://chat?") {
+                this.kind = Some(parse_simasis_chat_url(query)?);
             } else if let Some(file) = url.strip_prefix("file://") {
                 this.parse_local_file_path(file)
             } else if let Some(file) = url.strip_prefix("zed://file") {
@@ -1602,6 +1647,36 @@ mod tests {
             workspace::WorkspaceMatching::MatchExact
         );
         assert!(options.add_dirs_to_sidebar);
+    }
+
+    #[test]
+    fn test_parse_simasis_chat_url() {
+        let folder = std::env::temp_dir();
+        let link = |path: &str, session: &str| {
+            url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("path", path)
+                .append_pair("session", session)
+                .append_pair("title", "Fix & tidy")
+                .finish()
+        };
+        let path = folder.to_string_lossy();
+        match parse_simasis_chat_url(&link(&path, "chat_1-a")) {
+            Ok(OpenRequestKind::SimasisChat {
+                folder: parsed,
+                session_id,
+                title,
+            }) => {
+                assert_eq!(parsed, folder);
+                assert_eq!(session_id, "chat_1-a");
+                assert_eq!(title.as_deref(), Some("Fix & tidy"));
+            }
+            other => panic!("unexpected: {other:?}"),
+        }
+        assert!(parse_simasis_chat_url(&link("/no/such/folder", "a")).is_err());
+        assert!(parse_simasis_chat_url(&link("relative", "a")).is_err());
+        for session in ["", "../x", "a b", "a/b", "a?b"] {
+            assert!(parse_simasis_chat_url(&link(&path, session)).is_err());
+        }
     }
 
     #[gpui::test]
