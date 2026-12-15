@@ -16,8 +16,7 @@ use openai_subscribed::{ChatGptModel, PROVIDER_ID, PROVIDER_NAME, State, languag
 use std::sync::Arc;
 use ui::{ConfiguredApiCard, prelude::*};
 
-const SUBSCRIPTION_DESCRIPTION: &str =
-    "Sign in with your ChatGPT Plus or Pro subscription to use OpenAI models in Zed's agent.";
+const SUBSCRIPTION_DESCRIPTION: &str = "Sign in with your ChatGPT Plus or Pro subscription to use OpenAI models in the built-in agent.";
 
 pub struct OpenAiSubscribedProvider {
     state: Entity<State>,

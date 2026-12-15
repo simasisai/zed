@@ -1277,10 +1277,13 @@ pub mod simple_message_notification {
             });
 
             let with_primary_action = cx.new(|cx| {
-                MessageNotification::new("A new version of Zed is available for download.", cx)
-                    .with_title("Update Available")
-                    .primary_message("Restart Now")
-                    .primary_icon(IconName::ArrowCircle)
+                MessageNotification::new(
+                    "A new version of Simasis IDE is available for download.",
+                    cx,
+                )
+                .with_title("Update Available")
+                .primary_message("Restart Now")
+                .primary_icon(IconName::ArrowCircle)
             });
 
             let with_end_icon_action = cx.new(|cx| {
@@ -1380,7 +1383,10 @@ pub mod simple_message_notification {
                     "Linux desktop portal initialization failed.".into()
                 }
                 fn secondary_message(&self) -> Option<SharedString> {
-                    Some("Zed needs an xdg-desktop-portal implementation to open files.".into())
+                    Some(
+                        "Simasis IDE needs an xdg-desktop-portal implementation to open files."
+                            .into(),
+                    )
                 }
                 fn severity(&self) -> ErrorSeverity {
                     ErrorSeverity::Critical
@@ -1404,7 +1410,7 @@ pub mod simple_message_notification {
                     ErrorSeverity::Critical
                 }
                 fn primary_action(&self) -> ErrorAction {
-                    ErrorAction::link("Update Zed", "https://zed.dev/releases")
+                    ErrorAction::link("Update Simasis IDE", "https://zed.dev/releases")
                 }
                 fn secondary_action(&self) -> Option<ErrorAction> {
                     Some(ErrorAction::dismiss())

@@ -1604,8 +1604,9 @@ impl Sidebar {
 
         let resolve_agent_icon = |agent_id: &AgentId| -> (IconName, Option<SharedString>) {
             let agent = Agent::from(agent_id.clone());
-            let icon = match agent {
+            let icon = match &agent {
                 Agent::NativeAgent => IconName::ZedAgent,
+                _ if agent == Agent::simasis() => IconName::ZedAgent,
                 Agent::Custom { .. } => IconName::Terminal,
 
                 _ => IconName::ZedAgent,
@@ -7878,7 +7879,7 @@ impl Sidebar {
         render_import_onboarding_banner(
             "acp",
             "Looking for threads from external agents?",
-            "Import threads from agents like Claude Agent, Codex, and more, whether started in Zed or another client.",
+            "Import threads from agents like Claude Agent, Codex, and more, whether started in Simasis IDE or another client.",
             if verbose_labels {
                 "Import Threads from External Agents"
             } else {

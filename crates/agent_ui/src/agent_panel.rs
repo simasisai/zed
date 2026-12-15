@@ -1811,6 +1811,48 @@ impl AgentPanel {
         }
     }
 
+    /// Continues a chat that Simasis already has, such as one started in Simasis Desktop.
+    pub fn open_simasis_chat(
+        &mut self,
+        session_id: String,
+        folder: PathBuf,
+        title: Option<SharedString>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let session_id = acp_v2::SessionId::new(session_id);
+        let work_dirs = Some(PathList::new(&[folder]));
+        let known = ThreadMetadataStore::try_global(cx).and_then(|store| {
+            store
+                .read(cx)
+                .entry_by_session(&session_id)
+                .map(|entry| entry.thread_id)
+        });
+        let source = AgentThreadSource::AgentPanel;
+        match known {
+            Some(thread_id) => self.load_agent_thread(
+                Agent::simasis(),
+                thread_id,
+                work_dirs,
+                title,
+                true,
+                source,
+                window,
+                cx,
+            ),
+            None => self.external_thread_by_session(
+                Agent::simasis(),
+                session_id,
+                work_dirs,
+                title,
+                true,
+                source,
+                window,
+                cx,
+            ),
+        }
+    }
+
     fn external_thread_by_session(
         &mut self,
         agent: Agent,
@@ -6111,8 +6153,7 @@ impl AgentPanel {
                                     let agent = Agent::Custom {
                                         id: item.id.clone(),
                                     };
-                                    entry =
-                                        entry.icon(agent.icon().unwrap_or(IconName::Sparkle));
+                                    entry = entry.icon(agent.icon().unwrap_or(IconName::Sparkle));
                                 }
 
                                 entry = entry

@@ -44,10 +44,10 @@ pub static RELEASE_CHANNEL: LazyLock<ReleaseChannel> =
 #[cfg(target_os = "windows")]
 pub fn app_identifier() -> &'static str {
     match *RELEASE_CHANNEL {
-        ReleaseChannel::Dev => "Zed-Editor-Dev",
-        ReleaseChannel::Nightly => "Zed-Editor-Nightly",
-        ReleaseChannel::Preview => "Zed-Editor-Preview",
-        ReleaseChannel::Stable => "Zed-Editor-Stable",
+        ReleaseChannel::Dev => "Simasis-IDE-Dev",
+        ReleaseChannel::Nightly => "Simasis-IDE-Nightly",
+        ReleaseChannel::Preview => "Simasis-IDE-Preview",
+        ReleaseChannel::Stable => "Simasis-IDE-Stable",
     }
 }
 

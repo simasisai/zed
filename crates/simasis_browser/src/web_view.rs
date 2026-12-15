@@ -69,8 +69,21 @@ define_class!(
         }
 
         #[unsafe(method(webView:didStartProvisionalNavigation:))]
-        fn started(&self, _web_view: &WKWebView, _navigation: Option<&WKNavigation>) {
-            self.send(PageEvent::Started);
+        fn started(&self, web_view: &WKWebView, _navigation: Option<&WKNavigation>) {
+            // WebKit follows some failures with an empty page, which must not hide the error.
+            if !page_url(web_view).is_empty() {
+                self.send(PageEvent::Started);
+            }
+        }
+
+        #[unsafe(method(webView:didFinishNavigation:))]
+        fn finished(&self, web_view: &WKWebView, _navigation: Option<&WKNavigation>) {
+            // For a port it blocks, WebKit opens an empty page and reports no failure.
+            if page_url(web_view).is_empty() {
+                self.send(PageEvent::Failed(
+                    "The address can't be used in a browser. Its port may be a blocked one.".into(),
+                ));
+            }
         }
 
         #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
@@ -146,6 +159,16 @@ fn requested_url(action: &WKNavigationAction) -> Option<String> {
     Some(request.URL()?.absoluteString()?.to_string())
 }
 
+/// The page's address, or nothing for an empty page.
+fn page_url(web_view: &WKWebView) -> String {
+    // SAFETY: only called on the main thread, where the view lives.
+    unsafe { web_view.URL() }
+        .and_then(|url| url.absoluteString())
+        .map(|url| url.to_string())
+        .filter(|url| url != "about:blank")
+        .unwrap_or_default()
+}
+
 pub struct WebView {
     pub element: NativeView,
     web_view: Retained<WKWebView>,
@@ -195,12 +218,7 @@ impl WebView {
         // SAFETY: on the main thread, where the view lives.
         unsafe {
             PageState {
-                url: self
-                    .web_view
-                    .URL()
-                    .and_then(|url| url.absoluteString())
-                    .map(|url| url.to_string())
-                    .unwrap_or_default(),
+                url: page_url(&self.web_view),
                 title: self
                     .web_view
                     .title()

@@ -487,9 +487,13 @@ impl Render for ThreadImportModal {
                             .color(icon_color)
                             .size(IconSize::Small)
                     } else {
-                        Icon::new(IconName::Sparkle)
-                            .color(icon_color)
-                            .size(IconSize::Small)
+                        Icon::new(
+                            Agent::from(entry.agent_id.clone())
+                                .icon()
+                                .unwrap_or(IconName::Sparkle),
+                        )
+                        .color(icon_color)
+                        .size(IconSize::Small)
                     })
                     .child(
                         Label::new(entry.display_name.clone())
@@ -572,7 +576,7 @@ impl Render for ThreadImportModal {
                         ModalHeader::new()
                             .headline("Import External Agent Threads")
                             .description(
-                                "Import threads from agents like Claude Agent, Codex, and more, whether started in Zed or another client. \
+                                "Import threads from agents like Claude Agent, Codex, and more, whether started in Simasis IDE or another client. \
                                 Choose which agents to include, and their threads will appear in your thread history."
                             )
                             .show_dismiss_button(true),

@@ -350,7 +350,7 @@ impl Item for BrowserView {
     }
 
     fn tab_icon(&self, _: &Window, _: &App) -> Option<Icon> {
-        Some(Icon::new(IconName::Public))
+        Some(Icon::new(IconName::ToolWeb))
     }
 
     fn tab_content(&self, params: TabContentParams, _: &Window, cx: &App) -> gpui::AnyElement {

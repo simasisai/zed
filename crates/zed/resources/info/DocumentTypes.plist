@@ -27,7 +27,7 @@
             <string>****</string>
         </array>
         <key>LSHandlerRank</key>
-        <string>Default</string>
+        <string>Alternate</string>
         <key>CFBundleTypeExtensions</key>
         <array>
             <string>Gemfile</string>

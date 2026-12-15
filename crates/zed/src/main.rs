@@ -102,7 +102,7 @@ fn build_application() -> Application {
 }
 
 fn files_not_created_on_launch(errors: HashMap<io::ErrorKind, Vec<&Path>>) {
-    let message = "Zed failed to launch";
+    let message = "Simasis IDE failed to launch";
     let error_details = errors
         .into_iter()
         .flat_map(|(kind, paths)| {
@@ -164,7 +164,7 @@ fn fail_to_open_window_async(e: anyhow::Error, cx: &mut AsyncApp) {
 
 fn fail_to_open_window(e: anyhow::Error, _cx: &mut App) {
     eprintln!(
-        "Zed failed to open a window: {e:?}. See https://zed.dev/docs/linux for troubleshooting steps."
+        "Simasis IDE failed to open a window: {e:?}. See https://zed.dev/docs/linux for troubleshooting steps."
     );
     #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
     {
@@ -184,7 +184,7 @@ fn fail_to_open_window(e: anyhow::Error, _cx: &mut App) {
             proxy
                 .add_notification(
                     notification_id,
-                    Notification::new("Zed failed to launch")
+                    Notification::new("Simasis IDE failed to launch")
                         .body(Some(
                             format!(
                                 "{e:?}. See https://zed.dev/docs/linux for troubleshooting steps."
@@ -325,7 +325,7 @@ fn main() {
             client::telemetry::guessed_os_name(),
             client::telemetry::os_version(),
         );
-        println!("Zed System Specs (from CLI):\n{}", system_specs);
+        println!("Simasis IDE System Specs (from CLI):\n{}", system_specs);
         return;
     }
 
@@ -513,7 +513,7 @@ fn main() {
         handle_keymap_file_changes(user_keymap_file_rx, user_keymap_watcher, cx);
 
         let user_agent = format!(
-            "Zed/{} ({}; {})",
+            "Simasis-IDE/{} ({}; {})",
             AppVersion::global(cx),
             std::env::consts::OS,
             std::env::consts::ARCH
@@ -1563,6 +1563,49 @@ fn handle_open_request(request: OpenRequest, app_state: Arc<AppState>, cx: &mut 
                                     "zed://agent received but the AgentPanel is not registered \
                                      (is `disable_ai` enabled?)"
                                 );
+                            }
+                        });
+                    })
+                })
+                .detach_and_log_err(cx);
+            }
+            OpenRequestKind::SimasisChat {
+                folder,
+                session_id,
+                title,
+            } => {
+                cx.spawn(async move |cx| {
+                    let opened = cx
+                        .update(|cx| {
+                            workspace::open_paths(
+                                &[folder.clone()],
+                                app_state,
+                                workspace::OpenOptions::default(),
+                                cx,
+                            )
+                        })
+                        .await?;
+                    let panels_task = opened.window.update(cx, |_, _, cx| {
+                        opened
+                            .workspace
+                            .update(cx, |workspace, _| workspace.take_panels_task())
+                    })?;
+                    if let Some(task) = panels_task {
+                        task.await.log_err();
+                    }
+                    opened.window.update(cx, |_, window, cx| {
+                        window.activate_window();
+                        opened.workspace.update(cx, |workspace, cx| {
+                            if let Some(panel) = workspace.focus_panel::<AgentPanel>(window, cx) {
+                                panel.update(cx, |panel, cx| {
+                                    panel.open_simasis_chat(
+                                        session_id,
+                                        folder,
+                                        title.map(Into::into),
+                                        window,
+                                        cx,
+                                    );
+                                });
                             }
                         });
                     })
