@@ -546,13 +546,20 @@ impl Agent {
         }
     }
 
+    /// What a new thread uses until the user picks another agent.
+    pub fn simasis() -> Self {
+        Self::Custom {
+            id: AgentId(project::agent_server_store::SIMASIS_AGENT_ID.into()),
+        }
+    }
+
     pub fn is_native(&self) -> bool {
         matches!(self, Self::NativeAgent)
     }
 
     pub fn label(&self) -> SharedString {
         match self {
-            Self::NativeAgent => "Zed Agent".into(),
+            Self::NativeAgent => "Built-in Agent".into(),
             Self::Custom { id, .. } => id.0.clone(),
             #[cfg(any(test, feature = "test-support"))]
             Self::Stub => "Stub Agent".into(),
@@ -562,6 +569,7 @@ impl Agent {
     pub fn icon(&self) -> Option<IconName> {
         match self {
             Self::NativeAgent => None,
+            Self::Custom { id } if id.0.as_ref() == "Simasis" => Some(IconName::ZedAgent),
             Self::Custom { .. } => Some(IconName::Sparkle),
             #[cfg(any(test, feature = "test-support"))]
             Self::Stub => None,
