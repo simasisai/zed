@@ -628,6 +628,8 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
         let git_blame_status = cx.new(|_| git_ui::GitBlameStatus::default());
         let merge_conflict_indicator =
             cx.new(|cx| git_ui::MergeConflictIndicator::new(workspace, cx));
+        let simasis_desktop = title_bar::SimasisDesktopStatus::new(workspace);
+        let simasis_desktop = cx.new(|_| simasis_desktop);
         workspace.status_bar().update(cx, |status_bar, cx| {
             status_bar.add_left_item(search_button, window, cx);
             status_bar.add_left_item(lsp_button, window, cx);
@@ -636,6 +638,8 @@ pub fn initialize_workspace(app_state: Arc<AppState>, cx: &mut App) {
             status_bar.add_left_item(git_blame_status, window, cx);
             status_bar.add_left_item(merge_conflict_indicator, window, cx);
             status_bar.add_left_item(activity_indicator, window, cx);
+            // First, so it keeps the corner.
+            status_bar.add_right_item(simasis_desktop, window, cx);
             status_bar.add_right_item(edit_prediction_ui, window, cx);
             status_bar.add_right_item(active_buffer_encoding, window, cx);
             status_bar.add_right_item(active_buffer_language, window, cx);
@@ -3285,7 +3289,7 @@ mod tests {
             .update(cx, |multi_workspace, window, cx| {
                 multi_workspace.workspace().update(cx, |workspace, cx| {
                     assert_eq!(workspace.worktrees(cx).count(), 2);
-                    assert!(workspace.right_dock().read(cx).is_open());
+                    assert!(workspace.left_dock().read(cx).is_open());
                     assert!(
                         workspace
                             .active_pane()
@@ -5090,6 +5094,12 @@ mod tests {
     #[gpui::test]
     async fn test_pane_actions(cx: &mut TestAppContext) {
         let app_state = init_test(cx);
+        // Simasis IDE saves on focus change by default, which leaves nothing to ask about.
+        cx.update_global::<SettingsStore, _>(|settings, cx| {
+            settings.update_user_settings(cx, |settings| {
+                settings.workspace.autosave = Some(settings::AutosaveSetting::Off);
+            });
+        });
         app_state
             .fs
             .as_fake()
@@ -6316,6 +6326,7 @@ mod tests {
                 "branch_picker",
                 "bedrock",
                 "branches",
+                "browser",
                 "buffer_search",
                 "call_hierarchy",
                 "channel_modal",
@@ -6350,6 +6361,7 @@ mod tests {
                 "keymap_editor",
                 "keystroke_input",
                 "language_selector",
+                "simasis",
                 "welcome",
                 "line_ending_selector",
                 "lsp_command_selector",

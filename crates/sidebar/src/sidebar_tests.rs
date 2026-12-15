@@ -1813,6 +1813,27 @@ async fn test_width_reset_returns_configured_default(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+async fn test_wide_sidebar_leaves_room_for_the_title_bar_button(cx: &mut TestAppContext) {
+    let project = init_test_project("/my-project", cx).await;
+    let (multi_workspace, cx) =
+        cx.add_window_view(|window, cx| MultiWorkspace::test_new(project, window, cx));
+    let sidebar = setup_sidebar(&multi_workspace, cx);
+    sidebar.update(cx, |sidebar, cx| sidebar.set_width(Some(px(800.0)), cx));
+
+    for (window_width, shown) in [(360., 300.), (1200., 800.)] {
+        cx.simulate_resize(gpui::size(px(window_width), px(600.)));
+        cx.run_until_parked();
+        multi_workspace.update_in(cx, |multi_workspace, window, cx| {
+            assert_eq!(
+                multi_workspace.shown_sidebar_width(window, cx),
+                px(shown),
+                "in a window {window_width} wide"
+            );
+        });
+    }
+}
+
+#[gpui::test]
 async fn test_width_setting_overrides_manual_resize(cx: &mut TestAppContext) {
     let project = init_test_project("/my-project", cx).await;
     let (multi_workspace, cx) =

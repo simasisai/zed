@@ -991,6 +991,18 @@ pub mod notebook {
     );
 }
 
+pub mod simasis {
+    use gpui::actions;
+
+    actions!(
+        simasis,
+        [
+            /// Switches to Simasis Desktop, starting it if needed. This window stays as it is.
+            OpenSimasisDesktop,
+        ]
+    );
+}
+
 pub mod browser {
     use gpui::actions;
 
