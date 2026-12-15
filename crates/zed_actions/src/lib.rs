@@ -993,6 +993,18 @@ pub mod notebook {
     );
 }
 
+pub mod browser {
+    use gpui::actions;
+
+    actions!(
+        browser,
+        [
+            /// Opens a web page in a browser tab.
+            Open,
+        ]
+    );
+}
+
 pub mod git_panel {
     use gpui::actions;
 

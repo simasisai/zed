@@ -488,6 +488,23 @@
     },
   },
   {
+    "context": "BrowserView",
+    "use_key_equivalents": true,
+    "bindings": {
+      "cmd-l": "browser::FocusAddress",
+      "cmd-r": "browser::Reload",
+      "cmd-[": "browser::Back",
+      "cmd-]": "browser::Forward",
+    },
+  },
+  {
+    "context": "BrowserView > Editor",
+    "bindings": {
+      "enter": "browser::Go",
+      "escape": "browser::FocusPage",
+    },
+  },
+  {
     "context": "ProjectSearchBar",
     "use_key_equivalents": true,
     "bindings": {
