@@ -487,7 +487,10 @@ fn main() {
         }
     });
 
+    app.on_quit_request(zed::prepare_to_quit);
+
     app.run(move |cx| {
+        tell_simasis_program_started(cx);
         cx.set_global(app_db);
         let db_trusted_paths = match workspace::WorkspaceDb::global(cx).fetch_trusted_worktrees() {
             Ok(trusted_paths) => trusted_paths,
@@ -2322,6 +2325,22 @@ impl ToString for IdType {
         match self {
             IdType::New(id) | IdType::Existing(id) => id.clone(),
         }
+    }
+}
+
+/// Simasis is a separate program: it decides what opening the editor means for it.
+fn tell_simasis_program_started(cx: &App) {
+    if let Some(program) =
+        project::agent_server_store::simasis_program().filter(|program| program.is_file())
+    {
+        cx.background_spawn(async move {
+            util::command::new_command(program)
+                .arg("editor-started")
+                .status()
+                .await
+                .log_err();
+        })
+        .detach();
     }
 }
 

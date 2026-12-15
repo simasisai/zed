@@ -384,6 +384,37 @@ impl Application {
         self
     }
 
+    /// Register a handler for a request to quit that comes from outside the app: the Dock,
+    /// another app, logging out. The app quits once the returned task says `true`, and stays
+    /// open on `false`. [`App::quit`] doesn't go through this.
+    pub fn on_quit_request<F>(&self, mut callback: F) -> &Self
+    where
+        F: 'static + FnMut(&mut App) -> Task<bool>,
+    {
+        let this = Rc::downgrade(&self.0);
+        self.0
+            .borrow_mut()
+            .platform
+            .on_quit_request(Box::new(move || {
+                if let Some(app) = this.upgrade() {
+                    let cx = &mut app.borrow_mut();
+                    let may_quit = callback(cx);
+                    cx.spawn(async move |cx| {
+                        let may_quit = may_quit.await;
+                        cx.update(|cx| {
+                            if may_quit {
+                                cx.platform.quit();
+                            } else {
+                                cx.platform.refuse_quit();
+                            }
+                        });
+                    })
+                    .detach();
+                }
+            }));
+        self
+    }
+
     /// Returns a handle to the [`BackgroundExecutor`] associated with this app, which can be used to spawn futures in the background.
     pub fn background_executor(&self) -> BackgroundExecutor {
         self.0.borrow().background_executor.clone()

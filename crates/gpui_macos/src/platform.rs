@@ -47,6 +47,7 @@ use semver::Version;
 use std::{
     cell::Cell,
     ffi::{CStr, OsStr, c_void},
+    mem,
     os::{raw::c_char, unix::ffi::OsStrExt},
     path::{Path, PathBuf},
     ptr,
@@ -89,6 +90,10 @@ unsafe fn build_classes() {
             decl.add_method(
                 sel!(applicationShouldHandleReopen:hasVisibleWindows:),
                 should_handle_reopen as extern "C-unwind" fn(_, Sel, *mut AnyObject, Bool) -> Bool,
+            );
+            decl.add_method(
+                sel!(applicationShouldTerminate:),
+                should_terminate as extern "C-unwind" fn(_, Sel, *mut AnyObject) -> usize,
             );
             decl.add_method(
                 sel!(applicationWillTerminate:),
@@ -185,6 +190,11 @@ pub(crate) struct MacPlatformState {
     on_system_wake: Option<Box<dyn FnMut()>>,
     system_power_observers_registered: bool,
     quit: Option<Box<dyn FnMut() -> bool>>,
+    quit_request: Option<Box<dyn FnMut()>>,
+    /// The system is waiting for an answer to a request to quit.
+    quit_request_pending: bool,
+    /// The app itself decided to quit.
+    quitting: bool,
     menu_command: Option<Box<dyn FnMut(&dyn Action)>>,
     validate_menu_command: Option<Box<dyn FnMut(&dyn Action) -> bool>>,
     will_open_menu: Option<Box<dyn FnMut()>>,
@@ -248,6 +258,9 @@ impl MacPlatform {
             find_pasteboard: Pasteboard::find(),
             reopen: None,
             quit: None,
+            quit_request: None,
+            quit_request_pending: false,
+            quitting: false,
             menu_command: None,
             validate_menu_command: None,
             will_open_menu: None,
@@ -586,14 +599,46 @@ impl Platform for MacPlatform {
         // this, we make quitting the application asynchronous so that we aren't holding borrows to
         // the app state on the stack when we actually terminate the app.
 
+        let answers_request = {
+            let mut state = self.0.lock();
+            state.quitting = true;
+            mem::take(&mut state.quit_request_pending)
+        };
         unsafe {
-            DispatchQueue::main().exec_async_f(ptr::null_mut(), quit);
+            DispatchQueue::main()
+                .exec_async_f(ptr::null_mut(), if answers_request { accept } else { quit });
         }
 
         extern "C" fn quit(_: *mut c_void) {
             unsafe {
                 let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
                 let _: () = msg_send![app, terminate: ptr::null_mut::<AnyObject>()];
+            }
+        }
+
+        extern "C" fn accept(_: *mut c_void) {
+            unsafe {
+                let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+                let _: () = msg_send![app, replyToApplicationShouldTerminate: Bool::YES];
+            }
+        }
+    }
+
+    fn on_quit_request(&self, callback: Box<dyn FnMut()>) {
+        self.0.lock().quit_request = Some(callback);
+    }
+
+    fn refuse_quit(&self) {
+        if mem::take(&mut self.0.lock().quit_request_pending) {
+            unsafe {
+                DispatchQueue::main().exec_async_f(ptr::null_mut(), refuse);
+            }
+        }
+
+        extern "C" fn refuse(_: *mut c_void) {
+            unsafe {
+                let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+                let _: () = msg_send![app, replyToApplicationShouldTerminate: Bool::NO];
             }
         }
     }
@@ -1434,6 +1479,31 @@ extern "C-unwind" fn should_handle_reopen(
         }
     }
     Bool::YES
+}
+
+/// Asked for every way to quit. A request from outside waits until the app has an answer, so
+/// unsaved work is dealt with the same way as for the app's own Quit.
+extern "C-unwind" fn should_terminate(this: &AnyObject, _: Sel, _: *mut AnyObject) -> usize {
+    const CANCEL: usize = 0;
+    const NOW: usize = 1;
+    const LATER: usize = 2;
+
+    let platform = unsafe { get_mac_platform(this) };
+    let mut lock = platform.0.lock();
+    if lock.quitting {
+        return NOW;
+    }
+    if lock.quit_request_pending {
+        return CANCEL;
+    }
+    let Some(mut callback) = lock.quit_request.take() else {
+        return NOW;
+    };
+    lock.quit_request_pending = true;
+    drop(lock);
+    callback();
+    platform.0.lock().quit_request.get_or_insert(callback);
+    LATER
 }
 
 extern "C-unwind" fn will_terminate(this: &AnyObject, _: Sel, _: *mut AnyObject) {

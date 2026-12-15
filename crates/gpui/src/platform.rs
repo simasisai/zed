@@ -497,6 +497,12 @@ pub trait Platform: 'static {
 
     fn on_quit(&self, callback: Box<dyn FnMut() -> bool>);
     fn on_reopen(&self, callback: Box<dyn FnMut()>);
+    /// Registers the callback invoked when something other than [`Platform::quit`] asks the app
+    /// to quit: the Dock, another app, logging out. Every call is answered, by
+    /// [`Platform::quit`] or [`Platform::refuse_quit`]. Without a callback the app just quits.
+    fn on_quit_request(&self, _callback: Box<dyn FnMut()>) {}
+    /// Answers a quit request: the app stays open.
+    fn refuse_quit(&self) {}
     /// Registers the callback invoked when the system is about to sleep.
     fn on_system_sleep(&self, callback: Box<dyn FnMut()>);
     /// Registers the callback invoked when the system resumes from sleep.
