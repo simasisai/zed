@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Builds "Simasis IDE.app" for this Mac.
+#
+#   script/bundle-simasis-mac [output folder]      (default: target/simasis)
+#
+# SIMASIS_ACP=/path/to/simasis-acp   the separate program that connects the Simasis panel to
+#                                    Simasis. Without it the editor works, the panel doesn't.
+# CODESIGN_IDENTITY="..."            default: ad-hoc, which runs on this Mac only.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+out="${1:-target/simasis}"
+app="$out/Simasis IDE.app"
+profile="${PROFILE:-release-fast}"
+version="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/zed/Cargo.toml | head -1)"
+build="$(git rev-parse --short HEAD)"
+
+export ZED_RELEASE_CHANNEL=stable CARGO_PROFILE_RELEASE_FAST_DEBUG=false CARGO_INCREMENTAL=0
+export CXXFLAGS="-stdlib=libc++" MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-12.0}"
+# runtime_shaders: no separate Metal toolchain needed. no-bundled-uninstall: the bundled script
+# removes Zed itself, not this app.
+cargo build --profile "$profile" -p zed --features gpui_platform/runtime_shaders
+cargo build --profile "$profile" -p cli --features no-bundled-uninstall
+
+# Only ever replaces a Simasis IDE this script made.
+if [[ -d "$app" ]]; then rm -r "$app"; fi
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "target/$profile/zed" "target/$profile/cli" "$app/Contents/MacOS/"
+if [[ -n "${SIMASIS_ACP:-}" ]]; then
+    cp "$SIMASIS_ACP" "$app/Contents/MacOS/simasis-acp"
+else
+    echo "Note: SIMASIS_ACP is not set, so the Simasis panel will not connect." >&2
+fi
+
+iconset="$(mktemp -d)/app.iconset"
+mkdir "$iconset"
+for size in 16 32 128 256 512; do
+    sips -z $size $size "crates/zed/resources/app-icon@2x.png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+    sips -z $((size * 2)) $((size * 2)) "crates/zed/resources/app-icon@2x.png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$iconset" -o "$app/Contents/Resources/Simasis IDE.icns"
+cp "$app/Contents/Resources/Simasis IDE.icns" "$app/Contents/Resources/Document.icns"
+cp LICENSE-GPL "$app/Contents/Resources/LICENSE-GPL.txt"
+cp LICENSE-APACHE "$app/Contents/Resources/LICENSE-APACHE.txt"
+cp SIMASIS.md "$app/Contents/Resources/SOURCE.md"
+
+{
+    cat <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+<key>CFBundleName</key><string>Simasis IDE</string>
+<key>CFBundleDisplayName</key><string>Simasis IDE</string>
+<key>CFBundleIdentifier</key><string>com.theaiinc.simasis.ide</string>
+<key>CFBundleExecutable</key><string>zed</string>
+<key>CFBundleIconFile</key><string>Simasis IDE</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
+<key>CFBundleVersion</key><string>$version.$build</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>NSHighResolutionCapable</key><true/>
+PLIST
+    cat crates/zed/resources/info/*.plist
+    echo '</dict></plist>'
+} >"$app/Contents/Info.plist"
+plutil -lint "$app/Contents/Info.plist"
+
+# Entitlements tied to Zed's own Apple team don't apply here.
+entitlements="$(mktemp)"
+sed '/com.apple.developer.associated-domains/,+1d' crates/zed/resources/zed.entitlements >"$entitlements"
+identity="${CODESIGN_IDENTITY:--}"
+for program in cli simasis-acp; do
+    if [[ -f "$app/Contents/MacOS/$program" ]]; then codesign --force --sign "$identity" "$app/Contents/MacOS/$program"; fi
+done
+codesign --force --entitlements "$entitlements" --sign "$identity" "$app"
+codesign --verify --deep "$app"
+echo "Built $app"
