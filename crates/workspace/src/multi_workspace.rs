@@ -463,6 +463,21 @@ impl MultiWorkspace {
         self.pending_bindings_popup.as_ref()
     }
 
+    /// How wide the open sidebar is in this window. However wide it was made, the title bar beside
+    /// it keeps room for its last button, and for the window's own buttons where they are there.
+    pub fn shown_sidebar_width(&self, window: &Window, cx: &App) -> Pixels {
+        let Some(sidebar) = self.sidebar.as_ref().filter(|_| self.sidebar_open) else {
+            return px(0.);
+        };
+        let title_bar = match self.sidebar_side(cx) {
+            SidebarSide::Left => px(60.),
+            SidebarSide::Right => px(140.),
+        };
+        sidebar
+            .width(cx)
+            .min((window.viewport_size().width - title_bar).max(px(0.)))
+    }
+
     pub fn sidebar_open(&self) -> bool {
         self.sidebar_open
     }
@@ -2192,7 +2207,7 @@ impl Render for MultiWorkspace {
             self.sidebar.as_ref().map(|sidebar_handle| {
                 let weak = cx.weak_entity();
 
-                let sidebar_width = sidebar_handle.width(cx);
+                let sidebar_width = self.shown_sidebar_width(window, cx);
                 let resize_handle = deferred(
                     div()
                         .id("sidebar-resize-handle")

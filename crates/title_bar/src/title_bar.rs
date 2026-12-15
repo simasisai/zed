@@ -2,6 +2,7 @@ mod application_menu;
 pub mod collab;
 mod onboarding_banner;
 mod plan_chip;
+mod simasis_desktop;
 mod update_version;
 
 use crate::application_menu::{ApplicationMenu, show_menus};
@@ -62,6 +63,7 @@ use workspace::{
 use zed_actions::OpenRemote;
 
 pub use onboarding_banner::restore_banner;
+pub use simasis_desktop::SimasisDesktopStatus;
 
 const MAX_PROJECT_NAME_LENGTH: usize = 40;
 const MAX_BRANCH_NAME_LENGTH: usize = 40;
@@ -89,6 +91,7 @@ pub fn init(cx: &mut App) {
     platform_title_bar::PlatformTitleBar::init(cx);
 
     update_layout_action_filter(cx);
+    simasis_desktop::init(cx);
 
     cx.observe_global::<SettingsStore>(update_layout_action_filter)
         .detach();
@@ -105,6 +108,8 @@ pub fn init(cx: &mut App) {
             .detach();
         cx.observe_window_bounds(window, apply_title_bar_visibility)
             .detach();
+
+        simasis_desktop::register(workspace);
 
         workspace.register_action(|_workspace, _: &UseClassicLayout, _window, cx| {
             set_window_layout(WindowLayout::Editor(None), cx);
@@ -328,6 +333,9 @@ impl Render for TitleBar {
         children.push(
             h_flex()
                 .h_full()
+                // In a narrow window the names here are cut, never the buttons on the right.
+                .min_w_0()
+                .overflow_x_hidden()
                 .gap_0p5()
                 .map(|title_bar| {
                     let mut render_project_items = title_bar_settings.show_branch_name
@@ -370,7 +378,15 @@ impl Render for TitleBar {
                 .into_any_element(),
         );
 
-        children.push(self.render_collaborator_list(window, cx).into_any_element());
+        // Takes only the room that is left, so it doesn't cut the names before it.
+        children.push(
+            h_flex()
+                .flex_1()
+                .min_w_0()
+                .overflow_x_hidden()
+                .child(self.render_collaborator_list(window, cx))
+                .into_any_element(),
+        );
 
         if title_bar_settings.show_onboarding_banner {
             if let Some(banner) = &self.banner {
@@ -396,6 +412,7 @@ impl Render for TitleBar {
 
         children.push(
             h_flex()
+                .flex_none()
                 .pr_1()
                 .gap_1()
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -425,6 +442,7 @@ impl Render for TitleBar {
                 .when(TitleBarSettings::get_global(cx).show_user_menu, |this| {
                     this.child(self.render_user_menu_button(cx))
                 })
+                .child(simasis_desktop::button(self.workspace.clone(), window, cx))
                 .into_any_element(),
         );
 
@@ -1526,6 +1544,69 @@ mod tests {
 
         set_visibility(None, cx);
         assert_eq!(chrome(&workspace, cx), Chrome::SHOWN);
+    }
+
+    #[gpui::test]
+    async fn test_simasis_desktop_button_is_always_visible(cx: &mut TestAppContext) {
+        let (workspace, cx) = init_test(TitleBarVisibility::Always, cx).await;
+        workspace.update_in(cx, |workspace, window, cx| {
+            let item = SimasisDesktopStatus::new(workspace);
+            let item = cx.new(|_| item);
+            workspace.status_bar().update(cx, |status_bar, cx| {
+                status_bar.add_right_item(item, window, cx)
+            });
+        });
+
+        // The narrowest window the editor allows, and one with room.
+        for width in [360., 1200.] {
+            for visibility in [TitleBarVisibility::Always, TitleBarVisibility::Never] {
+                set_visibility(Some(visibility), cx);
+                cx.simulate_resize(gpui::size(px(width), px(600.)));
+                cx.run_until_parked();
+                let button = cx
+                    .debug_bounds("SIMASIS-DESKTOP")
+                    .unwrap_or_else(|| panic!("no button at {width} with {visibility:?}"));
+                assert!(
+                    button.left() >= px(0.) && button.right() <= px(width),
+                    "{button:?} is cut off at {width}"
+                );
+                assert!(button.size.width > px(30.));
+            }
+        }
+
+        set_visibility(Some(TitleBarVisibility::Always), cx);
+        toggle_fullscreen(&workspace, cx);
+        assert!(cx.debug_bounds("SIMASIS-DESKTOP").is_some());
+    }
+
+    #[cfg(unix)]
+    #[gpui::test]
+    async fn test_simasis_desktop_button_runs_the_simasis_program(cx: &mut TestAppContext) {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let folder = std::env::temp_dir().join(format!("simasis-desktop-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let (program, asked) = (folder.join("simasis-acp"), folder.join("asked"));
+        let script = format!("#!/bin/sh\necho \"$@\" > '{}'\n", asked.display());
+        std::fs::write(&program, script).unwrap();
+        std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // SAFETY: no other test in this crate reads or writes it.
+        unsafe { std::env::set_var("SIMASIS_ACP", &program) };
+
+        cx.executor().allow_parking();
+        let (_workspace, cx) = init_test(TitleBarVisibility::Always, cx).await;
+        let button = cx.debug_bounds("SIMASIS-DESKTOP").unwrap();
+        cx.simulate_click(button.center(), gpui::Modifiers::default());
+        for _ in 0..100 {
+            cx.run_until_parked();
+            if asked.is_file() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let asked = std::fs::read_to_string(asked).unwrap_or_default();
+        std::fs::remove_dir_all(folder).unwrap();
+        assert_eq!(asked.trim(), "open-desktop");
     }
 
     #[gpui::test]
