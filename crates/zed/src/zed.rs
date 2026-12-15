@@ -1778,8 +1778,19 @@ fn install_cli(
 
 static WAITING_QUIT_CONFIRMATION: AtomicBool = AtomicBool::new(false);
 fn quit(_: &Quit, cx: &mut App) {
+    let may_quit = prepare_to_quit(cx);
+    cx.spawn(async move |cx| {
+        if may_quit.await {
+            cx.update(|cx| cx.quit());
+        }
+    })
+    .detach();
+}
+
+/// Asks what the settings say to ask and deals with unsaved work. `false`: the app stays open.
+pub fn prepare_to_quit(cx: &mut App) -> Task<bool> {
     if WAITING_QUIT_CONFIRMATION.load(atomic::Ordering::Acquire) {
-        return;
+        return Task::ready(false);
     }
 
     let should_confirm = WorkspaceSettings::get_global(cx).confirm_quit;
@@ -1815,19 +1826,13 @@ fn quit(_: &Quit, cx: &mut App) {
                 let answer = answer.await.ok();
                 WAITING_QUIT_CONFIRMATION.store(false, atomic::Ordering::Release);
                 if answer != Some(0) {
-                    return Ok(());
+                    return false;
                 }
             }
         }
 
-        if !workspace::prepare_windows_to_quit(&workspace_windows, cx).await {
-            return Ok(());
-        }
-
-        cx.update(|cx| cx.quit());
-        anyhow::Ok(())
+        workspace::prepare_windows_to_quit(&workspace_windows, cx).await
     })
-    .detach_and_log_err(cx);
 }
 
 fn open_log_file(workspace: &mut Workspace, window: &mut Window, cx: &mut Context<Workspace>) {
@@ -7322,6 +7327,12 @@ mod tests {
     async fn test_quit_checks_all_workspaces_for_dirty_items(cx: &mut TestAppContext) {
         let app_state = init_test(cx);
         cx.update(init);
+        // Simasis IDE saves on focus change by default, which leaves nothing to ask about.
+        cx.update_global::<SettingsStore, _>(|settings, cx| {
+            settings.update_user_settings(cx, |settings| {
+                settings.workspace.autosave = Some(settings::AutosaveSetting::Off);
+            });
+        });
 
         app_state
             .fs

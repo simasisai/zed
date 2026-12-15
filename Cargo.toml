@@ -259,6 +259,7 @@ members = [
     "tooling/perf",
     "tooling/xtask",
 ]
+exclude = ["vendor/gpui"]
 default-members = ["crates/zed"]
 
 [workspace.package]
@@ -881,6 +882,28 @@ features = [
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ]
+
+# GPUI with our changes: script/simasis/gpui puts it there.
+[patch."https://github.com/zed-industries/gpui"]
+bench_metrics = { path = "vendor/gpui/crates/bench_metrics" }
+derive_refineable = { path = "vendor/gpui/crates/refineable/derive_refineable" }
+gpui = { path = "vendor/gpui/crates/gpui" }
+gpui_apple = { path = "vendor/gpui/crates/gpui_apple" }
+gpui_d3d11 = { path = "vendor/gpui/crates/gpui_d3d11" }
+gpui_ios = { path = "vendor/gpui/crates/gpui_ios" }
+gpui_linux = { path = "vendor/gpui/crates/gpui_linux" }
+gpui_macos = { path = "vendor/gpui/crates/gpui_macos" }
+gpui_macros = { path = "vendor/gpui/crates/gpui_macros" }
+gpui_platform = { path = "vendor/gpui/crates/gpui_platform" }
+gpui_shared_string = { path = "vendor/gpui/crates/gpui_shared_string" }
+gpui_util = { path = "vendor/gpui/crates/gpui_util" }
+gpui_web = { path = "vendor/gpui/crates/gpui_web" }
+gpui_wgpu = { path = "vendor/gpui/crates/gpui_wgpu" }
+gpui_windows = { path = "vendor/gpui/crates/gpui_windows" }
+http_client = { path = "vendor/gpui/crates/http_client" }
+refineable = { path = "vendor/gpui/crates/refineable" }
+scheduler = { path = "vendor/gpui/crates/scheduler" }
+sum_tree = { path = "vendor/gpui/crates/sum_tree" }
 
 [patch.crates-io]
 # Unify `tree_sitter_language::LanguageFn` between crates.io grammar crates and

@@ -2011,13 +2011,17 @@ impl std::ops::DerefMut for AllAgentServersSettings {
 /// (or at `SIMASIS_ACP` in development), and can be overridden in `agent_servers` like any other.
 pub const SIMASIS_AGENT_ID: &str = "Simasis";
 
-fn simasis_agent() -> Option<CustomAgentServerSettings> {
-    let path = std::env::var_os("SIMASIS_ACP")
+pub fn simasis_program() -> Option<PathBuf> {
+    std::env::var_os("SIMASIS_ACP")
         .map(PathBuf::from)
         .or_else(|| {
             let name = format!("simasis-acp{}", std::env::consts::EXE_SUFFIX);
             Some(std::env::current_exe().ok()?.parent()?.join(name))
-        })?;
+        })
+}
+
+fn simasis_agent() -> Option<CustomAgentServerSettings> {
+    let path = simasis_program()?;
     Some(CustomAgentServerSettings::Custom {
         command: AgentServerCommand {
             path,

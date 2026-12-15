@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Puts GPUI, Zed's interface library, in vendor/gpui with the changes Simasis IDE makes to it:
+# the version Cargo.toml names, plus gpui.patch. Run it before building; does nothing when done.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+rev="$(sed -n 's|^gpui = .*zed-industries/gpui", rev = "\([0-9a-f]*\)".*|\1|p' Cargo.toml)"
+[[ -n "$rev" ]] || { echo "Cargo.toml names no GPUI version." >&2; exit 1; }
+patch="$PWD/script/simasis/gpui.patch"
+want="$rev $(shasum -a 256 "$patch" | cut -d' ' -f1)"
+[[ "$(cat vendor/gpui/.simasis 2>/dev/null || true)" == "$want" ]] && exit 0
+
+mkdir -p vendor/gpui
+cd vendor/gpui
+[[ -d .git ]] || git init -q
+git fetch -q --depth 1 https://github.com/zed-industries/gpui "$rev"
+git -c advice.detachedHead=false checkout -qf FETCH_HEAD
+git apply --index "$patch"
+echo "$want" > .simasis
+echo "GPUI $rev with Simasis IDE's changes is in vendor/gpui."

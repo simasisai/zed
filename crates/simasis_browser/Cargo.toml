@@ -24,10 +24,17 @@ zed_actions.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 anyhow.workspace = true
-block2.workspace = true
+block2 = "0.6"
 futures.workspace = true
-objc2.workspace = true
-objc2-app-kit.workspace = true
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSGraphics",
+    "NSResponder",
+    "NSView",
+    "NSWindow",
+    "objc2-core-foundation",
+] }
 objc2-foundation = { workspace = true, features = ["NSURLRequest"] }
 objc2-web-kit = { version = "=0.3.2", default-features = false, features = [
     "std",
