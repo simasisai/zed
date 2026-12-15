@@ -1259,6 +1259,7 @@ pub struct AgentPanel {
     _active_draft_reclaim_observation: Option<Subscription>,
     _thread_metadata_store_subscription: Subscription,
     _settings_subscription: Subscription,
+    _simasis_chats: Task<()>,
     retained_thread_subscriptions: HashMap<ThreadId, Subscription>,
     last_context_source: Option<AgentContextSource>,
 
@@ -1639,6 +1640,12 @@ impl AgentPanel {
             this.cleanup_retained_threads(cx);
         });
 
+        let _simasis_chats = crate::simasis_chats::keep_listed(
+            project.downgrade(),
+            connection_store.downgrade(),
+            cx,
+        );
+
         cx.on_release(|this, cx| {
             this.dismiss_all_terminal_notifications(cx);
         })
@@ -1681,6 +1688,7 @@ impl AgentPanel {
             _active_draft_reclaim_observation: None,
             _thread_metadata_store_subscription,
             _settings_subscription,
+            _simasis_chats,
             retained_thread_subscriptions: HashMap::default(),
             last_context_source: None,
             is_active: false,
