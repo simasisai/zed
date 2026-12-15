@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="112" viewBox="0 0 56 56" fill="none">
+  <defs>
+    <linearGradient id="sm-lockup-grad" x1="0" y1="0" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="55%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <radialGradient id="sm-lockup-core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </radialGradient>
+  </defs>
+
+    <path d="M 4 32 A 22 22 0 1 1 52 32" stroke="url(#sm-lockup-grad)" stroke-width="3" stroke-linecap="round" stroke-opacity="0.55" fill="none"/>
+    <path d="M 11 32 A 15 15 0 1 1 45 32" stroke="url(#sm-lockup-grad)" stroke-width="3" stroke-linecap="round" stroke-opacity="0.85" fill="none"/>
+    <path d="M 18 32 A 8 8 0 1 1 38 32" stroke="url(#sm-lockup-grad)" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <circle cx="28" cy="32" r="4" fill="url(#sm-lockup-core)"/>
+    <line x1="4" y1="42" x2="52" y2="42" stroke="url(#sm-lockup-grad)" stroke-width="1.8" stroke-linecap="round" stroke-opacity="0.35"/>
+  </svg>

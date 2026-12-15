@@ -1,10 +1,11 @@
 # Simasis IDE
 
 Simasis IDE is a desktop code editor built on [Zed](https://github.com/zed-industries/zed)
-v1.32.0. It is a modified version and is not made, endorsed or supported by Zed Industries.
+v1.32.0. Its source is at https://github.com/simasisai/zed, branch `simasis`. It is a modified version and is not made, endorsed or supported by Zed Industries.
 
 Changed from Zed: name, icon, theme and default settings; telemetry, automatic updates and
-Zed sign-in are off by default; Simasis is the default agent in the agent panel.
+Zed sign-in are off by default; Simasis is the default agent in the agent
+panel; and there is a browser tab.
 
 ## Licence
 

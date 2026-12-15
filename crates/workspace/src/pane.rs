@@ -4354,6 +4354,7 @@ fn default_render_tab_bar_buttons(
                                 "New Center Terminal",
                                 NewCenterTerminal::default().boxed_clone(),
                             )
+                            .action("New Browser", zed_actions::browser::Open.boxed_clone())
                     }))
                 }),
         )
