@@ -5,7 +5,8 @@ v1.32.0. Its source is at https://github.com/simasisai/zed, branch `simasis`. It
 
 Changed from Zed: name, icon, theme and default settings; telemetry, automatic updates and
 Zed sign-in are off by default; Simasis is the default agent in the agent
-panel; and there is a browser tab.
+panel; there is a browser tab; and a folder elsewhere can be opened through a program that carries
+the connection (`crates/remote/src/transport/command.rs`).
 
 ## Licence
 

@@ -661,6 +661,7 @@ impl TitleBar {
             RemoteConnectionOptions::Docker(_dev_container_connection) => {
                 ("Dev Container", IconName::Box)
             }
+            RemoteConnectionOptions::Command(_) => ("Remote Project", IconName::Server),
             #[cfg(any(test, feature = "test-support"))]
             RemoteConnectionOptions::Mock(_) => ("Mock Remote Project", IconName::Server),
         };

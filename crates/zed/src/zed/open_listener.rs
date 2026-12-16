@@ -61,8 +61,10 @@ pub enum OpenRequestKind {
         external_source_prompt: Option<ExternalSourcePrompt>,
     },
     /// `simasis-ide://chat?path=<folder>&session=<id>&title=<title>`, from Simasis Desktop.
+    /// With `remote=<folder>` instead of `path`, the folder is where Simasis runs the chat.
     SimasisChat {
         folder: PathBuf,
+        remote: bool,
         session_id: String,
         title: Option<String>,
     },
@@ -104,10 +106,14 @@ impl std::fmt::Debug for OpenRequestKind {
                 .field("external_source_prompt", external_source_prompt)
                 .finish(),
             Self::SimasisChat {
-                folder, session_id, ..
+                folder,
+                remote,
+                session_id,
+                ..
             } => f
                 .debug_struct("SimasisChat")
                 .field("folder", folder)
+                .field("remote", remote)
                 .field("session_id", session_id)
                 .finish(),
             Self::InstallSkill { content } => f
@@ -139,16 +145,28 @@ impl std::fmt::Debug for OpenRequestKind {
 /// id; Simasis decides whether the chat may be opened there.
 fn parse_simasis_chat_url(query: &str) -> Result<OpenRequestKind> {
     let (mut folder, mut session_id, mut title) = (None, None, None);
+    let mut remote = false;
     for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
         match key.as_ref() {
             "path" => folder = Some(PathBuf::from(value.as_ref())),
+            "remote" => {
+                remote = true;
+                folder = Some(PathBuf::from(value.as_ref()));
+            }
             "session" => session_id = Some(value.into_owned()),
             "title" => title = Some(value.chars().take(80).collect()),
             _ => {}
         }
     }
     let folder = folder
-        .filter(|folder| folder.is_absolute() && folder.is_dir())
+        .filter(|folder| {
+            if remote {
+                // Simasis checks whose folder it is.
+                folder.to_string_lossy().starts_with('/')
+            } else {
+                folder.is_absolute() && folder.is_dir()
+            }
+        })
         .context("the chat's project folder is not on this computer")?;
     let session_id = session_id
         .filter(|id| {
@@ -160,6 +178,7 @@ fn parse_simasis_chat_url(query: &str) -> Result<OpenRequestKind> {
         .context("not a Simasis chat")?;
     Ok(OpenRequestKind::SimasisChat {
         folder,
+        remote,
         session_id,
         title,
     })
@@ -1663,10 +1682,12 @@ mod tests {
         match parse_simasis_chat_url(&link(&path, "chat_1-a")) {
             Ok(OpenRequestKind::SimasisChat {
                 folder: parsed,
+                remote,
                 session_id,
                 title,
             }) => {
                 assert_eq!(parsed, folder);
+                assert!(!remote);
                 assert_eq!(session_id, "chat_1-a");
                 assert_eq!(title.as_deref(), Some("Fix & tidy"));
             }
@@ -1674,6 +1695,14 @@ mod tests {
         }
         assert!(parse_simasis_chat_url(&link("/no/such/folder", "a")).is_err());
         assert!(parse_simasis_chat_url(&link("relative", "a")).is_err());
+        match parse_simasis_chat_url("remote=/no/such/folder&session=a") {
+            Ok(OpenRequestKind::SimasisChat { folder, remote, .. }) => {
+                assert_eq!(folder, PathBuf::from("/no/such/folder"));
+                assert!(remote);
+            }
+            other => panic!("unexpected: {other:?}"),
+        }
+        assert!(parse_simasis_chat_url("remote=relative&session=a").is_err());
         for session in ["", "../x", "a b", "a/b", "a?b"] {
             assert!(parse_simasis_chat_url(&link(&path, session)).is_err());
         }

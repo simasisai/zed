@@ -11,14 +11,14 @@ use fs::{FileLock, FileLockKind, Fs, RemoveOptions, RenameOptions};
 use futures::StreamExt;
 use github_releases::AssetKind;
 use gpui::{
-    AppContext as _, AsyncApp, Context, Entity, EventEmitter, SharedString, Subscription, Task,
+    App, AppContext as _, AsyncApp, Context, Entity, EventEmitter, SharedString, Subscription, Task,
     TaskExt,
 };
 use http_client::HttpClient;
 use itertools::Itertools as _;
 use node_runtime::NodeRuntime;
 use percent_encoding::percent_decode_str;
-use remote::RemoteClient;
+use remote::{RemoteClient, RemoteConnectionOptions};
 use rpc::{AnyProtoClient, TypedEnvelope, proto};
 use schemars::JsonSchema;
 use semver::Version;
@@ -586,14 +586,20 @@ impl AgentServerStore {
         project_id: u64,
         upstream_client: Entity<RemoteClient>,
         worktree_store: Entity<WorktreeStore>,
+        cx: &App,
     ) -> Self {
+        let external_agents = if runs_agents_here(&upstream_client, cx) {
+            simasis_agent_here().into_iter().collect()
+        } else {
+            HashMap::default()
+        };
         Self {
             state: AgentServerStoreState::Remote {
                 project_id,
                 upstream_client,
                 worktree_store,
             },
-            external_agents: HashMap::default(),
+            external_agents,
             remote_client_installation_leases: HashMap::default(),
         }
     }
@@ -791,6 +797,9 @@ impl AgentServerStore {
                 );
                 bail!("unexpected ExternalAgentsUpdated message")
             };
+            if runs_agents_here(upstream_client, cx) {
+                return Ok(());
+            }
 
             let mut previous_entries = std::mem::take(&mut this.external_agents);
             let mut new_version_available_txs = HashMap::default();
@@ -882,6 +891,58 @@ impl AgentServerStore {
             }
         });
         Ok(())
+    }
+}
+
+/// Nothing can be started on the other side of a [`RemoteConnectionOptions::Command`] connection.
+/// Its agent is the one of this computer that knows the remote folder by itself.
+pub fn runs_agents_here(client: &Entity<RemoteClient>, cx: &App) -> bool {
+    matches!(
+        client.read(cx).connection_options(),
+        RemoteConnectionOptions::Command(_)
+    )
+}
+
+fn simasis_agent_here() -> Option<(AgentId, ExternalAgentEntry)> {
+    let Some(CustomAgentServerSettings::Custom { command, .. }) = simasis_agent() else {
+        return None;
+    };
+    Some((
+        AgentId(SIMASIS_AGENT_ID.into()),
+        ExternalAgentEntry::new(
+            Box::new(AgentHere { command }) as Box<dyn ExternalAgentServer>,
+            ExternalAgentSource::Custom,
+            None,
+            None,
+        ),
+    ))
+}
+
+struct AgentHere {
+    command: AgentServerCommand,
+}
+
+impl ExternalAgentServer for AgentHere {
+    fn get_command(
+        &mut self,
+        extra_args: Vec<String>,
+        extra_env: HashMap<String, String>,
+        _: &mut AsyncApp,
+    ) -> Task<Result<ResolvedAgentServerCommand>> {
+        let mut command = self.command.clone();
+        command.args.extend(extra_args);
+        command.env.get_or_insert_default().extend(extra_env);
+        Task::ready(Ok(ResolvedAgentServerCommand::without_installation_lease(
+            command,
+        )))
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn Any {
+        self
     }
 }
 

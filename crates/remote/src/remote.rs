@@ -14,6 +14,7 @@ pub use remote_client::{
     RemotePlatform, connect, has_active_connection,
 };
 pub use remote_identity::RemoteConnectionIdentity;
+pub use transport::command::CommandConnectionOptions;
 pub use transport::docker::DockerConnectionOptions;
 pub use transport::ssh::{SshConnectionOptions, SshPortForwardOption};
 pub use transport::wsl::WslConnectionOptions;
