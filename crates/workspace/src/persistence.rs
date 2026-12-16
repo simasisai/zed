@@ -29,8 +29,8 @@ use project::{
 
 use language::{LanguageName, Toolchain, ToolchainScope};
 use remote::{
-    DockerConnectionOptions, RemoteConnectionIdentity, RemoteConnectionOptions,
-    SshConnectionOptions, WslConnectionOptions,
+    CommandConnectionOptions, DockerConnectionOptions, RemoteConnectionIdentity,
+    RemoteConnectionOptions, SshConnectionOptions, WslConnectionOptions,
 };
 use serde::{Deserialize, Serialize};
 use sqlez::{
@@ -1769,7 +1769,7 @@ impl WorkspaceDb {
         options: &RemoteConnectionOptions,
     ) -> Result<RemoteConnectionId> {
         let kind;
-        let user: Option<Cow<'_, str>>;
+        let mut user: Option<Cow<'_, str>> = None;
         let mut host = None;
         let mut port = None;
         let mut distro = None;
@@ -1777,6 +1777,7 @@ impl WorkspaceDb {
         let mut container_id = None;
         let mut use_podman = None;
         let mut remote_env = None;
+        let command_args;
 
         match options {
             RemoteConnectionOptions::Ssh(options) => {
@@ -1797,6 +1798,14 @@ impl WorkspaceDb {
                 name = Some(options.name.as_str());
                 use_podman = Some(options.use_podman);
                 remote_env = serde_json::to_string(&options.remote_env).ok();
+            }
+            // In the columns there are: the program as the host, its arguments as the container.
+            RemoteConnectionOptions::Command(options) => {
+                kind = RemoteConnectionKind::Command;
+                host = Some(options.program.to_string_lossy());
+                name = Some(options.name.as_str());
+                command_args = serde_json::to_string(&options.args)?;
+                container_id = Some(command_args.as_str());
             }
             #[cfg(any(test, feature = "test-support"))]
             RemoteConnectionOptions::Mock(options) => {
@@ -2078,6 +2087,13 @@ impl WorkspaceDb {
                     upload_binary_over_docker_exec: false,
                     use_podman: use_podman?,
                     remote_env,
+                }))
+            }
+            RemoteConnectionKind::Command => {
+                Some(RemoteConnectionOptions::Command(CommandConnectionOptions {
+                    name: name?,
+                    program: host?.into(),
+                    args: serde_json::from_str(&container_id?).ok()?,
                 }))
             }
         }
@@ -2832,6 +2848,12 @@ fn remote_identity_columns(
             Some(remote_user.to_string()),
             None,
         ),
+        Some(RemoteConnectionIdentity::Command { name, args }) => (
+            Some(RemoteConnectionKind::Command.serialize()),
+            Some(name.to_string()),
+            serde_json::to_string(args).log_err(),
+            None,
+        ),
         #[cfg(any(test, feature = "test-support"))]
         Some(RemoteConnectionIdentity::Mock { id }) => {
             (Some("mock"), Some(id.to_string()), None, None)
@@ -2868,6 +2890,10 @@ fn remote_identity_from_columns(
         RemoteConnectionKind::Docker => RemoteConnectionIdentity::Docker {
             container_id: host,
             remote_user: user?,
+        },
+        RemoteConnectionKind::Command => RemoteConnectionIdentity::Command {
+            name: host,
+            args: Cow::Owned(serde_json::from_str(&user?).log_err()?),
         },
     };
     Some(Some(identity))
@@ -3683,6 +3709,10 @@ mod tests {
             Some(RemoteConnectionIdentity::Docker {
                 container_id: Cow::Borrowed("server"),
                 remote_user: Cow::Borrowed("user"),
+            }),
+            Some(RemoteConnectionIdentity::Command {
+                name: Cow::Borrowed("server"),
+                args: Cow::Owned(vec!["remote".into(), "folder 1".into()]),
             }),
             Some(RemoteConnectionIdentity::Mock { id: 7 }),
         ];
@@ -5248,6 +5278,41 @@ mod tests {
                         ..Default::default()
                     }),
                 ),
+            ]
+            .into_iter()
+            .collect::<HashMap<_, _>>(),
+        );
+    }
+
+    #[gpui::test]
+    async fn test_command_connection_is_kept() {
+        let db = WorkspaceDb::open_test_db("test_command_connection_is_kept").await;
+        let options = |folder: &str| {
+            RemoteConnectionOptions::Command(CommandConnectionOptions {
+                name: "Example".into(),
+                program: "/Applications/My App/example".into(),
+                args: vec!["remote".into(), folder.into()],
+            })
+        };
+        let first = db
+            .get_or_create_remote_connection(options("folder \"1\""))
+            .await
+            .unwrap();
+        let second = db
+            .get_or_create_remote_connection(options("folder 2"))
+            .await
+            .unwrap();
+        let again = db
+            .get_or_create_remote_connection(options("folder \"1\""))
+            .await
+            .unwrap();
+        assert_eq!(first, again);
+        assert_ne!(first, second);
+        assert_eq!(
+            db.remote_connections().unwrap(),
+            [
+                (first, options("folder \"1\"")),
+                (second, options("folder 2"))
             ]
             .into_iter()
             .collect::<HashMap<_, _>>(),

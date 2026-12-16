@@ -8,7 +8,7 @@ use futures::{
 use gpui::{AsyncApp, Entity};
 use project::{
     Project,
-    agent_server_store::{AgentInstallationLease, AgentServerCommand},
+    agent_server_store::{AgentInstallationLease, AgentServerCommand, runs_agents_here},
 };
 use remote::command::RemoteCommand;
 use std::{io, pin::Pin, process::Stdio};
@@ -64,6 +64,7 @@ pub(super) fn spawn_stdio(
     let remote_command = project.read_with(cx, |project, cx| {
         project
             .remote_client()
+            .filter(|client| !runs_agents_here(client, cx))
             .map(|client| {
                 client.read(cx).build_stdio_command(RemoteCommand {
                     program: command.path.display().to_string(),

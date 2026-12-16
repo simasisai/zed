@@ -41,7 +41,7 @@ use language::{
 };
 use project::{ContextProviderWithTasks, Project};
 use release_channel::ReleaseChannel;
-use remote::{ConnectionState, RemoteClient, RemoteClientEvent};
+use remote::{ConnectionState, RemoteClient, RemoteClientEvent, RemoteConnectionOptions};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 use settings::{SemanticTokenRules, Settings, SettingsStore};
@@ -2329,6 +2329,13 @@ impl ExtensionStore {
     pub fn register_remote_client(&mut self, client: Entity<RemoteClient>, cx: &mut Context<Self>) {
         let entity_id = client.entity_id();
         if self.remote_clients.contains_key(&entity_id) {
+            return;
+        }
+        // Such a connection takes no uploads.
+        if matches!(
+            client.read(cx).connection_options(),
+            RemoteConnectionOptions::Command(_)
+        ) {
             return;
         }
 

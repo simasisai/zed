@@ -1551,31 +1551,84 @@ fn handle_open_request(request: OpenRequest, app_state: Arc<AppState>, cx: &mut 
             }
             OpenRequestKind::SimasisChat {
                 folder,
+                remote,
                 session_id,
                 title,
             } => {
                 cx.spawn(async move |cx| {
-                    let opened = cx
-                        .update(|cx| {
-                            workspace::open_paths(
-                                &[folder.clone()],
-                                app_state,
-                                workspace::OpenOptions::default(),
+                    let (window, workspace) = if remote {
+                        let options = remote::RemoteConnectionOptions::Command(
+                            remote::CommandConnectionOptions {
+                                name: "Simasis".into(),
+                                program: project::agent_server_store::simasis_program()
+                                    .context("Simasis is not installed beside the editor")?,
+                                args: vec!["remote".into(), session_id.clone()],
+                            },
+                        );
+                        // The window the app started with, when nothing is in it.
+                        let empty_window = cx.update(|cx| {
+                            workspace::workspace_windows_for_location(
+                                &workspace::SerializedWorkspaceLocation::Local,
                                 cx,
                             )
-                        })
+                            .find(|window| {
+                                window.read(cx).is_ok_and(|window| {
+                                    window.workspaces().all(|workspace| {
+                                        let workspace = workspace.read(cx);
+                                        workspace.project().read(cx).is_local()
+                                            && workspace
+                                                .project()
+                                                .read(cx)
+                                                .worktrees(cx)
+                                                .next()
+                                                .is_none()
+                                            && !workspace.items(cx).any(|item| item.is_dirty(cx))
+                                    })
+                                })
+                            })
+                        });
+                        let window = open_remote_project(
+                            options,
+                            vec![folder.clone()],
+                            app_state,
+                            workspace::OpenOptions {
+                                requesting_window: empty_window,
+                                ..Default::default()
+                            },
+                            cx,
+                        )
                         .await?;
-                    let panels_task = opened.window.update(cx, |_, _, cx| {
-                        opened
-                            .workspace
-                            .update(cx, |workspace, _| workspace.take_panels_task())
+                        let workspace =
+                            window.read_with(cx, |window, _| window.workspace().clone())?;
+                        // Closed instead of retried, after the connection failed.
+                        if workspace
+                            .read_with(cx, |workspace, cx| workspace.project().read(cx).is_local())
+                        {
+                            return Ok(());
+                        }
+                        (window, workspace)
+                    } else {
+                        let opened = cx
+                            .update(|cx| {
+                                workspace::open_paths(
+                                    &[folder.clone()],
+                                    app_state,
+                                    workspace::OpenOptions::default(),
+                                    cx,
+                                )
+                            })
+                            .await?;
+                        (opened.window, opened.workspace)
+                    };
+                    let panels_task = window.update(cx, |_, _, cx| {
+                        workspace.update(cx, |workspace, _| workspace.take_panels_task())
                     })?;
                     if let Some(task) = panels_task {
                         task.await.log_err();
                     }
-                    opened.window.update(cx, |_, window, cx| {
+                    window.update(cx, |_, window, cx| {
                         window.activate_window();
-                        opened.workspace.update(cx, |workspace, cx| {
+                        workspace.update(cx, |workspace, cx| {
                             if let Some(panel) = workspace.focus_panel::<AgentPanel>(window, cx) {
                                 panel.update(cx, |panel, cx| {
                                     panel.open_simasis_chat(

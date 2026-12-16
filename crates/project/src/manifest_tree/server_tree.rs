@@ -19,7 +19,7 @@ use language::{
 };
 use lsp::LanguageServerName;
 use settings::{Settings, SettingsLocation, WorktreeId};
-use std::sync::OnceLock;
+use std::sync::{LazyLock, OnceLock};
 use util::rel_path::RelPath;
 
 use crate::{
@@ -28,6 +28,10 @@ use crate::{
 };
 
 use super::ManifestTree;
+
+/// Set where a remote server runs with too little memory for language servers.
+static NO_LANGUAGE_SERVERS: LazyLock<bool> =
+    LazyLock::new(|| std::env::var_os("ZED_NO_LANGUAGE_SERVERS").is_some());
 
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ServersForWorktree {
@@ -257,7 +261,7 @@ impl LanguageServerTree {
             Some(language_name),
             cx,
         );
-        if !settings.enable_language_server {
+        if !settings.enable_language_server || *NO_LANGUAGE_SERVERS {
             return Default::default();
         }
         let available_lsp_adapters = self.languages.lsp_adapters(language_name);
