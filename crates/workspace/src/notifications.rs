@@ -388,7 +388,7 @@ impl Render for ResourceApprovalNotification {
                                         NpmCommandKind::Version => "bundled npm version checks (npm --version)",
                                         NpmCommandKind::Run => "other npm subcommands",
                                     };
-                                    format!("{label} all {operations} through Zed, from any requester. Not limited to these packages or arguments, or to a specific Node/npm executable.")
+                                    format!("{label} all {operations} through Simasis IDE, from any requester. Not limited to these packages or arguments, or to a specific Node/npm executable.")
                                 }
                             };
                             button.tooltip(Tooltip::text(tooltip))

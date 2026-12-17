@@ -175,7 +175,7 @@ pub enum ResourcePermission {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, MergeFrom)]
 #[serde(rename_all = "snake_case")]
 pub enum ResourceManagement {
-    /// Zed may check for, install, and update its managed binaries.
+    /// Simasis IDE may check for, install, and update its managed binaries.
     Automatic,
     /// Ask before each management attempt, including network checks.
     Ask,

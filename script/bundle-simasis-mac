@@ -12,7 +12,10 @@ cd "$(dirname "$0")/.."
 out="${1:-target/simasis}"
 app="$out/Simasis IDE.app"
 profile="${PROFILE:-release-fast}"
-version="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/zed/Cargo.toml | head -1)"
+# Zed's version, then the number of our release on it.
+version="$(cat script/simasis/version)"
+[[ "$version" == "$(sed -n 's/^version = "\(.*\)"/\1/p' crates/zed/Cargo.toml | head -1)".* ]] || { echo "script/simasis/version does not match crates/zed/Cargo.toml." >&2; exit 1; }
+script/simasis/gpui
 build="$(git rev-parse --short HEAD)"
 
 export ZED_RELEASE_CHANNEL=stable CARGO_PROFILE_RELEASE_FAST_DEBUG=false CARGO_INCREMENTAL=0
