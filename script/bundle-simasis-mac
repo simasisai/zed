@@ -75,16 +75,5 @@ PLIST
 } >"$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist"
 
-# Entitlements tied to Zed's own Apple team don't apply here.
-entitlements="$(mktemp)"
-sed '/com.apple.developer.associated-domains/,+1d' crates/zed/resources/zed.entitlements >"$entitlements"
-identity="${CODESIGN_IDENTITY:--}"
-# A release is notarized, which needs the hardened runtime and a timestamp.
-hardened=()
-if [[ "$identity" != "-" ]]; then hardened=(--options runtime --timestamp); fi
-for program in cli simasis-acp; do
-    if [[ -f "$app/Contents/MacOS/$program" ]]; then codesign --force ${hardened[@]+"${hardened[@]}"} --sign "$identity" "$app/Contents/MacOS/$program"; fi
-done
-codesign --force ${hardened[@]+"${hardened[@]}"} --entitlements "$entitlements" --sign "$identity" "$app"
-codesign --verify --deep "$app"
+script/simasis/sign "$app"
 echo "Built $app"

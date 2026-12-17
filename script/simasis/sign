@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Signs a "Simasis IDE.app".
+#
+#   script/simasis/sign <app>
+#
+# CODESIGN_IDENTITY="..."   default: ad-hoc, which runs on this Mac only.
+# CODESIGN_KEYCHAIN=<file>  the keychain that has it; default: the ones codesign searches.
+set -euo pipefail
+app="$(cd "${1:?the app}" && pwd)"
+cd "$(dirname "$0")/../.."
+
+# Entitlements tied to Zed's own Apple team don't apply here.
+entitlements="$(mktemp)"
+sed '/com.apple.developer.associated-domains/,+1d' crates/zed/resources/zed.entitlements >"$entitlements"
+identity="${CODESIGN_IDENTITY:--}"
+# A release is notarized, which needs the hardened runtime and a timestamp.
+options=(--force)
+if [[ "$identity" != "-" ]]; then options+=(--options runtime --timestamp); fi
+if [[ -n "${CODESIGN_KEYCHAIN:-}" ]]; then options+=(--keychain "$CODESIGN_KEYCHAIN"); fi
+for program in cli simasis-acp; do
+    if [[ -f "$app/Contents/MacOS/$program" ]]; then codesign "${options[@]}" --sign "$identity" "$app/Contents/MacOS/$program"; fi
+done
+codesign "${options[@]}" --entitlements "$entitlements" --sign "$identity" "$app"
+codesign --verify --deep "$app"
